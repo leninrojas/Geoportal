@@ -2438,6 +2438,12 @@ function identificarMultiCapas(latlng) {
             matches.push(ft);
           }
         } catch (e) {}
+      } else if (gType === 'LineString' || gType === 'MultiLineString') {
+        try {
+          const mpp = 40075016.686 * Math.cos(latlng.lat * Math.PI / 180) / (256 * Math.pow(2, map.getZoom()));
+          const lns = gType === 'LineString' ? [ft.geometry.coordinates] : ft.geometry.coordinates;
+          if (lns.some(cc => cc.length > 1 && turf.pointToLineDistance(ptTurf, turf.lineString(cc), { units: 'meters' }) <= Math.max(8, mpp * 10))) matches.push(ft);
+        } catch (e) {}
       }
     });
 
@@ -2472,7 +2478,7 @@ function identificarMultiCapas(latlng) {
         filas = popupFilasCapa(item.capa, props).map(f => `<tr><td><b>${esc(f[0])}:</b></td><td>${esc(f[1])}</td></tr>`);
       } else {
       // Siempre filtrar campos innecesarios
-      const ignorar = /style|fill|stroke|opacity|icon|description|carpeta|hash|url|color|width|visibility|entity|linetype|linewt|elevation|fid/i;
+      const ignorar = /^_|style|fill|stroke|opacity|icon|description|carpeta|hash|url|color|width|visibility|entity|linetype|linewt|elevation|fid/i;
       const filasLimpias = [];
       for (const k of Object.keys(props)) {
         if (ignorar.test(k)) continue;
@@ -3965,6 +3971,7 @@ function _aplicarVisibilidad(ul) {
       try {
         const c = ft._color || ul.color || '#3388ff';
         if (l.setRadius) l.setStyle({ fillColor: c, color: '#fff', fillOpacity: 1, opacity: 1 });
+        else if (ft._estKml) l.setStyle(kmlEstiloObj(ft, ul));
         else l.setStyle({ color: c, fillColor: c, fillOpacity: 0.35, opacity: 1, weight: (ul.esMonit && /Line/.test(ft.geometry.type)) ? 3.5 : 2 });
       } catch (e) {}
     }
@@ -3976,7 +3983,7 @@ function _aplicarVisibilidad(ul) {
 }
 function restablecerGrupos(ul) {
   ul.grupos = null; ul.grupoNiv = null;
-  if (ul._regL) { ul.features.forEach(ft => { delete ft._oculto; delete ft._color; const l = ul._regL.get(ft); if (l && l.setStyle) l.setStyle(/Point/.test(ft.geometry.type) ? { fillColor: ul.color } : { color: ul.color, fillColor: ul.color }); }); _aplicarVisibilidad(ul); }
+  if (ul._regL) { ul.features.forEach(ft => { delete ft._oculto; delete ft._color; const l = ul._regL.get(ft); if (l && l.setStyle) l.setStyle(ft._estKml ? kmlEstiloObj(ft, ul) : (/Point/.test(ft.geometry.type) ? { fillColor: ul.color } : { color: ul.color, fillColor: ul.color })); }); _aplicarVisibilidad(ul); }
 }
 function construirGrupos(ul, niv) {
   const cands = candidatosGrupo(ul); ul._cands = cands;
@@ -4018,11 +4025,11 @@ function arbolCarpetasHTML(ul, idx) {
   const render = (obj, nivel) => Object.keys(obj).map(k => {
     const nd = obj[k], sub = render(nd.kids, nivel + 1), all = todos(nd), ids = all.map(f => ix.get(f));
     const items = nd.items.map(f => {
-      const nm = f.properties.name || f.properties.Name || f.properties.NOMBRE || '•', gt = f.geometry && f.geometry.type, ic = ul.esMonit ? (/Line/.test(gt) ? '― ' : (/Polygon/.test(gt) ? '▱ ' : '')) : '';
-      return '<div style="padding:1px 0 1px ' + ((nivel + 1) * 16) + 'px; font-size:11px; color:#475569; display:flex; align-items:center; gap:4px;"><input type="checkbox" ' + (f._oculto ? '' : 'checked') + ' onchange="alternarFeatureI(' + idx + ',' + ix.get(f) + ',this.checked)" style="margin:0;">' + (ul.esMonit && f._color ? dot(f._color) : '') + ic + esc(nm) + '</div>';
+      const nm = f.properties.name || f.properties.Name || f.properties.NOMBRE || '•', gt = f.geometry && f.geometry.type, ic = (ul.esMonit || ul.estKml) ? (/Line/.test(gt) ? '― ' : (/Polygon/.test(gt) ? '▱ ' : '')) : '';
+      return '<div style="padding:1px 0 1px ' + ((nivel + 1) * 16) + 'px; font-size:11px; color:#475569; display:flex; align-items:center; gap:4px;"><input type="checkbox" ' + (f._oculto ? '' : 'checked') + ' onchange="alternarFeatureI(' + idx + ',' + ix.get(f) + ',this.checked)" style="margin:0;">' + ((ul.esMonit || ul.estKml) && f._color ? dot(f._color) : '') + ic + esc(nm) + '</div>';
     }).join('');
     const c0 = all[0] && all[0]._color ? dot(all[0]._color) : '';
-    return '<details style="margin-left:' + (nivel * 8) + 'px;"><summary style="cursor:pointer; font-size:12px; font-weight:500; padding:2px 0;"><input type="checkbox" ' + (all.every(f => !f._oculto) ? 'checked' : '') + ' onclick="event.stopPropagation(); alternarCarpetaI(' + idx + ',this,[' + ids.join(',') + '])" style="margin:0 4px 0 0; vertical-align:middle;">' + c0 + '📁 ' + esc(k) + ' <span style="color:#94a3b8; font-size:10px;">' + all.length + '</span></summary>' + sub + items + '</details>';
+    return '<details style="margin-left:' + (nivel * 8) + 'px;"><summary style="cursor:pointer; font-size:12px; font-weight:500; padding:2px 0;"><input type="checkbox" ' + (all.every(f => !f._oculto) ? 'checked' : '') + ' onclick="event.stopPropagation(); alternarCarpetaI(' + idx + ',this,[' + ids.join(',') + '])" style="margin:0 4px 0 0; vertical-align:middle;">' + c0 + '📁 ' + esc(k) + ' <span style="color:#94a3b8; font-size:10px;">' + all.length + '</span> <span title="Descargar solo esta carpeta/unidad" style="cursor:pointer; margin-left:3px;" onclick="menuNodoDescarga(event,' + idx + ',[' + ids.join(',') + '],\'' + encodeURIComponent(k).replace(/'/g, '%27') + '\')">⬇️</span></summary>' + sub + items + '</details>';
   }).join('');
   return '<div style="margin:2px 0 2px 12px;">' + render(tree, 0) + '</div>';
 }
@@ -4582,8 +4589,8 @@ async function asegurarAltitud(ul) {
 }
 
 
-function kmlConCarpetas(dom) {
-  const fc = toGeoJSON.kml(dom);
+function kmlConCarpetas(dom, fcIn) {
+  const fc = fcIn || toGeoJSON.kml(dom);
   const byName = {};
   const walk = (node, path) => {
     if (!node) return;
@@ -4591,11 +4598,12 @@ function kmlConCarpetas(dom) {
     for (let i = 0; i < children.length; i++) {
       const ch = children[i];
       if (!ch.tagName) continue;
-      if (ch.tagName === 'Folder' || ch.tagName === 'Document') {
+      const tn = ch.localName || ch.tagName;
+      if (tn === 'Folder' || tn === 'Document') {
         const nmEl = ch.querySelector(':scope > name');
         const nm = nmEl ? nmEl.textContent.trim() : '';
-        walk(ch, nm && ch.tagName === 'Folder' ? path.concat(nm) : path);
-      } else if (ch.tagName === 'Placemark') {
+        walk(ch, nm && tn === 'Folder' ? path.concat(nm) : path);
+      } else if (tn === 'Placemark') {
         const nmEl = ch.querySelector('name');
         const nm = nmEl ? nmEl.textContent.trim() : '';
         if (nm) byName[nm] = path.slice();
@@ -4613,6 +4621,192 @@ function kmlConCarpetas(dom) {
   });
   return fc;
 }
+// ---------------------------------------------------------------------------------------------
+// KML / KMZ: lectura robusta, colores de la simbología, unidades por color y descarga por unidad
+// ---------------------------------------------------------------------------------------------
+function kmlLimpiarTexto(t) { return String(t).replace(/^\uFEFF/, '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;'); }
+function kmlDomDe(texto) {
+  let dom = new DOMParser().parseFromString(String(texto).replace(/^\uFEFF/, ''), 'text/xml');
+  if (dom.getElementsByTagName('parsererror').length) dom = new DOMParser().parseFromString(kmlLimpiarTexto(texto), 'text/xml');
+  return dom;
+}
+function kmlGeomValida(g) {
+  const ok = c => Array.isArray(c) ? (typeof c[0] === 'number' ? (isFinite(c[0]) && isFinite(c[1]) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90) : c.length > 0 && c.every(ok)) : false;
+  return !!(g && g.coordinates && ok(g.coordinates));
+}
+// Lector propio (respaldo cuando toGeoJSON no encuentra nada): ignora prefijos de espacio de nombres y tolera espacios dentro de las coordenadas
+function kmlGeoJSONPropio(dom) {
+  const ln = el => el.localName || String(el.nodeName).replace(/^.*:/, '');
+  const hijos = el => Array.from(el.children || []);
+  const lista = s => { const t = String(s).replace(/\s*,\s*/g, ',').trim(); if (!t) return []; return t.split(/\s+/).map(tok => tok.split(',').map(Number)).filter(a => a.length >= 2 && isFinite(a[0]) && isFinite(a[1]) && Math.abs(a[0]) <= 180 && Math.abs(a[1]) <= 90).map(a => [a[0], a[1]]); };
+  const coordsDe = el => { const c = hijos(el).find(x => ln(x) === 'coordinates'); return c ? lista(c.textContent) : []; };
+  const cerrar = r => { if (r.length && (r[0][0] !== r[r.length - 1][0] || r[0][1] !== r[r.length - 1][1])) r.push(r[0].slice()); return r; };
+  const anillo = el => { const lr = hijos(el).find(x => ln(x) === 'LinearRing'); return lr ? cerrar(coordsDe(lr)) : []; };
+  const geom = el => {
+    const t = ln(el);
+    if (t === 'Point') { const c = coordsDe(el); return c.length ? [{ type: 'Point', coordinates: c[0] }] : []; }
+    if (t === 'LineString' || t === 'LinearRing') { const c = coordsDe(el); return c.length > 1 ? [{ type: 'LineString', coordinates: c }] : []; }
+    if (t === 'Polygon') { let ext = null; const ints = []; hijos(el).forEach(h => { const n = ln(h); if (n === 'outerBoundaryIs') { const r = anillo(h); if (r.length > 3) ext = r; } else if (n === 'innerBoundaryIs') { const r = anillo(h); if (r.length > 3) ints.push(r); } }); return ext ? [{ type: 'Polygon', coordinates: [ext].concat(ints) }] : []; }
+    if (t === 'MultiGeometry' || t === 'MultiTrack') { let g = []; hijos(el).forEach(h => { g = g.concat(geom(h)); }); return g; }
+    if (t === 'Track') { const c = hijos(el).filter(x => ln(x) === 'coord').map(x => String(x.textContent).trim().split(/\s+/).map(Number)).filter(a => a.length >= 2 && isFinite(a[0]) && isFinite(a[1])).map(a => [a[0], a[1]]); return c.length > 1 ? [{ type: 'LineString', coordinates: c }] : []; }
+    return [];
+  };
+  const propsDe = pm => {
+    const p = {};
+    hijos(pm).forEach(h => {
+      const n = ln(h);
+      if (n === 'name') p.name = h.textContent.trim();
+      else if (n === 'description') p.description = h.textContent.trim();
+      else if (n === 'styleUrl') p.styleUrl = h.textContent.trim();
+      else if (n === 'ExtendedData') Array.from(h.getElementsByTagNameNS('*', '*')).forEach(d => {
+        const dn = ln(d), k = d.getAttribute('name');
+        if (!k) return;
+        if (dn === 'Data') { const v = hijos(d).find(x => ln(x) === 'value'); p[k] = v ? v.textContent.trim() : ''; }
+        else if (dn === 'SimpleData') p[k] = d.textContent.trim();
+      });
+    });
+    return p;
+  };
+  const feats = [];
+  Array.from(dom.getElementsByTagNameNS('*', 'Placemark')).forEach(pm => {
+    let g = []; hijos(pm).forEach(h => { g = g.concat(geom(h)); });
+    if (!g.length) return;
+    const tipos = g.map(x => x.type).filter((v, i, a) => a.indexOf(v) === i);
+    if (tipos.length === 1 && g.length > 1) feats.push({ type: 'Feature', geometry: { type: 'Multi' + tipos[0], coordinates: g.map(x => x.coordinates) }, properties: propsDe(pm) });
+    else g.forEach(x => feats.push({ type: 'Feature', geometry: x, properties: propsDe(pm) }));
+  });
+  return { type: 'FeatureCollection', features: feats };
+}
+function kmlDiagnostico(dom) {
+  const pe = dom.getElementsByTagName('parsererror')[0];
+  if (pe) return 'El archivo KML está dañado o no es un XML válido (' + pe.textContent.trim().split('\n')[0].slice(0, 120) + ').';
+  const c = n => dom.getElementsByTagNameNS('*', n).length, pm = c('Placemark'), go = c('GroundOverlay'), nl = c('NetworkLink'), so = c('ScreenOverlay') + c('PhotoOverlay'), md = c('Model'), partes = [];
+  if (pm) partes.push('Tiene ' + pm + ' elemento(s) (Placemark), pero ninguno con coordenadas legibles.');
+  if (go) partes.push('Contiene ' + go + ' imagen(es) superpuesta(s) (GroundOverlay): son imágenes raster, no puntos, líneas ni polígonos.');
+  if (nl) partes.push('Contiene ' + nl + ' vínculo(s) de red (NetworkLink) hacia otro archivo o servidor; guarda esos datos como KMZ local desde Google Earth («Guardar lugar como») y vuelve a cargarlo.');
+  if (so) partes.push('Solo tiene fotos o imágenes de pantalla (PhotoOverlay / ScreenOverlay).');
+  if (md) partes.push('Tiene modelos 3D (Model), que no se pueden mostrar.');
+  if (!partes.length) partes.push('El archivo no contiene elementos con geometría (0 Placemark).');
+  return partes.join(' ');
+}
+// Colores de la simbología del KML (Style / StyleMap, color aabbggrr): el elemento conserva color de relleno, borde, grosor y transparencia
+function kmlAplicarEstilos(dom, fc) {
+  const ln = el => el.localName || String(el.nodeName).replace(/^.*:/, '');
+  const hijo = (el, n) => Array.from(el.children || []).find(c => ln(c) === n) || null;
+  const val = (el, n) => { const c = el && hijo(el, n); return c ? c.textContent.trim() : null; };
+  const col = s => { const m = /^#?([0-9a-f]{8})$/i.exec(s || ''); if (!m) return null; const x = m[1]; return { hex: '#' + x.slice(6, 8) + x.slice(4, 6) + x.slice(2, 4), a: parseInt(x.slice(0, 2), 16) / 255 }; };
+  const leer = st => { const ls = hijo(st, 'LineStyle'), ps = hijo(st, 'PolyStyle'), is = hijo(st, 'IconStyle'); return { line: ls ? { c: col(val(ls, 'color')), w: parseFloat(val(ls, 'width')) } : null, poly: ps ? { c: col(val(ps, 'color')), fill: val(ps, 'fill'), outline: val(ps, 'outline') } : null, icon: is ? { c: col(val(is, 'color')) } : null }; };
+  const estilos = {}, mapas = {};
+  Array.from(dom.getElementsByTagNameNS('*', 'Style')).forEach(st => { const id = st.getAttribute('id'); if (id) estilos[id] = leer(st); });
+  Array.from(dom.getElementsByTagNameNS('*', 'StyleMap')).forEach(sm => {
+    const id = sm.getAttribute('id'); if (!id) return;
+    const par = Array.from(sm.children).find(p => val(p, 'key') === 'normal') || Array.from(sm.children)[0]; if (!par) return;
+    const st = hijo(par, 'Style'), u = val(par, 'styleUrl'); mapas[id] = st ? leer(st) : (u ? u.replace(/^.*#/, '') : null);
+  });
+  const resolver = pm => {
+    const inl = hijo(pm, 'Style'); if (inl) return leer(inl);
+    const u = val(pm, 'styleUrl'); if (!u) return null;
+    let id = u.replace(/^.*#/, ''), n = 0;
+    while (n++ < 5) { if (estilos[id]) return estilos[id]; const m = mapas[id]; if (!m) return null; if (typeof m === 'object') return m; id = m; }
+    return null;
+  };
+  const conGeom = pm => pm.getElementsByTagNameNS('*', 'coordinates').length > 0 || pm.getElementsByTagNameNS('*', 'coord').length > 0;
+  const pms = Array.from(dom.getElementsByTagNameNS('*', 'Placemark')).filter(conGeom), feats = fc.features || [];
+  let asig = [];
+  if (pms.length === feats.length) asig = pms;
+  else { let j = 0; feats.forEach(f => { const nm = String((f.properties || {}).name || '').trim(); let k = j; while (k < pms.length && (val(pms[k], 'name') || '') !== nm) k++; if (k < pms.length) { asig.push(pms[k]); j = k + 1; } else asig.push(null); }); }
+  feats.forEach((f, i) => {
+    const pm = asig[i]; if (!pm || !f.geometry) return;
+    const st = resolver(pm); if (!st) return;
+    const t = f.geometry.type, lc = st.line && st.line.c, pc = st.poly && st.poly.c, w = st.line && isFinite(st.line.w) ? st.line.w : null;
+    if (/Polygon/.test(t)) {
+      const rel = !(st.poly && st.poly.fill === '0'), borde = !(st.poly && st.poly.outline === '0');
+      f._color = pc ? pc.hex : (lc ? lc.hex : null); if (!f._color) return;
+      f._borde = lc ? lc.hex : f._color; f._fillOp = rel ? (pc ? Math.max(0.05, pc.a) : 0.35) : 0; f._peso = borde ? Math.max(1, w || 1.5) : 0;
+    } else if (/Line/.test(t)) {
+      if (!lc) return; f._color = lc.hex; f._peso = Math.max(1, w || 2); f._opa = lc.a;
+    } else {
+      const ic = st.icon && st.icon.c; if (!ic || ic.hex === '#ffffff') return; f._color = ic.hex;
+    }
+    f._estKml = true;
+  });
+}
+// Unidades: si el KML trae símbolos por categoría (formaciones vegetales, cobertura, geología…) cada color pasa a ser una unidad dentro del desglose
+function kmlUnidadesPorColor(fc) {
+  const fe = (fc.features || []).filter(f => f._estKml && f._color); if (fe.length < 2) return;
+  const clave = f => (f._color || '') + '|' + (f._borde || '') + '|' + (f._fillOp === 0 ? '0' : '1');
+  const grupos = new Map(); fe.forEach(f => { const k = clave(f); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); });
+  if (grupos.size < 2 || grupos.size > 400) return;
+  const pu = campo => { let ok = 0; const vs = new Set(); grupos.forEach(arr => { const c = {}; arr.forEach(f => { const v = String((f.properties || {})[campo] == null ? '' : f.properties[campo]).trim(); c[v] = (c[v] || 0) + 1; vs.add(v); }); ok += Math.max.apply(null, Object.keys(c).map(k => c[k])); }); return { p: ok / fe.length, n: vs.size }; };
+  const pc = pu('_carpeta'); if (pc.p >= 0.98 && pc.n >= grupos.size) return;   // ya vienen organizados en carpetas por color
+  const claves = []; fe.slice(0, 80).forEach(f => Object.keys(f.properties || {}).forEach(k => { if (claves.indexOf(k) < 0) claves.push(k); }));
+  const prio = [/formaci|unidad|cobertura|clase|clasific|leyenda|categor|litolog|geolog|zona|uso/i, /tipo|descrip|simbolo|label|etiqueta|nombre|name|cod/i];
+  let mejor = null;
+  claves.forEach(k => {
+    if (/^_|^(description|styleurl|stylehash|stroke|fill|icon|visibility|open|snippet|id|fid|objectid|shape_)/i.test(k)) return;
+    const v = fe.slice(0, 40).map(f => String((f.properties || {})[k] == null ? '' : f.properties[k])); if (v.some(x => /<[a-z]/i.test(x) || x.length > 90)) return;
+    const r = pu(k); if (r.p < 0.9 || r.n < 2 || r.n > grupos.size * 3) return;
+    const rank = prio.findIndex(re => re.test(k)); const sc = (rank < 0 ? 5 : rank) * 10 - r.p * 5 + Math.abs(r.n - grupos.size) * 0.01;
+    if (!mejor || sc < mejor.sc) mejor = { k: k, sc: sc };
+  });
+  const etq = {}; let nUn = 0;
+  grupos.forEach((arr, key) => {
+    let nombre = '';
+    if (mejor) { const c = {}; arr.forEach(f => { const v = String((f.properties || {})[mejor.k] == null ? '' : f.properties[mejor.k]).trim(); c[v] = (c[v] || 0) + 1; }); nombre = Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ''; }
+    if (!nombre) { nombre = 'Unidad ' + (++nUn) + ' (' + arr[0]._color + ')'; }
+    etq[key] = nombre;
+  });
+  // dos colores con el mismo nombre se distinguen con su código de color
+  const cuenta = {}; Object.keys(etq).forEach(k => { cuenta[etq[k]] = (cuenta[etq[k]] || 0) + 1; });
+  grupos.forEach((arr, key) => { let n = etq[key]; if (cuenta[n] > 1) n += ' (' + arr[0]._color + ')'; arr.forEach(f => { const p = f.properties || (f.properties = {}); p._carpeta = (p._carpeta ? p._carpeta + ' / ' : '') + n; if (!mejor && !('UNIDAD' in p)) p.UNIDAD = n; }); });
+}
+function kmlAFeatureCollection(texto) {
+  const dom = kmlDomDe(texto); let fc = null;
+  try { fc = kmlConCarpetas(dom); } catch (e) { console.warn('toGeoJSON falló, se usa el lector propio', e); }
+  if (fc && fc.features) fc.features = fc.features.filter(f => f && kmlGeomValida(f.geometry));
+  if (!fc || !fc.features || !fc.features.length) { try { const f2 = kmlGeoJSONPropio(dom); if (f2.features.length) fc = kmlConCarpetas(dom, f2); } catch (e) { console.error(e); } }
+  if (fc && fc.features && fc.features.length) { try { kmlAplicarEstilos(dom, fc); kmlUnidadesPorColor(fc); } catch (e) { console.error(e); } return { fc: fc, diag: '' }; }
+  return { fc: { type: 'FeatureCollection', features: [] }, diag: kmlDiagnostico(dom) };
+}
+function kmlVariosAFeatureCollection(textos) {
+  const partes = textos.map(t => ({ ruta: t.ruta, r: kmlAFeatureCollection(t.text) })), con = partes.filter(p => p.r.fc.features.length);
+  if (!con.length) return { fc: { type: 'FeatureCollection', features: [] }, diag: partes.map(p => p.r.diag).filter(Boolean)[0] || '' };
+  if (con.length === 1) return { fc: con[0].r.fc, diag: '' };
+  const features = [];
+  con.forEach(p => { const nom = p.ruta.replace(/^.*\//, '').replace(/\.[^.]+$/, ''); p.r.fc.features.forEach(f => { const pr = f.properties || (f.properties = {}); pr._carpeta = pr._carpeta ? nom + ' / ' + pr._carpeta : nom; features.push(f); }); });
+  return { fc: { type: 'FeatureCollection', features: features }, diag: '' };
+}
+function kmlEstiloObj(ft, ul) {
+  const c = ft._color || (ul && ul.color) || '#3388ff', t = ft.geometry ? ft.geometry.type : '';
+  if (/Point/.test(t)) return { fillColor: c, color: '#ffffff', fillOpacity: 1, opacity: 1 };
+  if (/Line/.test(t)) return { color: c, weight: ft._peso || 2, opacity: ft._opa != null ? ft._opa : 1 };
+  return { color: ft._borde || c, weight: ft._peso != null ? ft._peso : 2, opacity: 1, fillColor: c, fillOpacity: ft._fillOp != null ? ft._fillOp : 0.35 };
+}
+// Descargar solo una carpeta o unidad del desglose (KMZ, shapefile/GeoJSON/DXF o Excel), con su simbología
+window.menuNodoDescarga = (ev, idx, ids, nombreCod) => {
+  ev.preventDefault(); ev.stopPropagation();
+  const ul = userLayers[idx]; if (!ul) return;
+  document.querySelectorAll('.menu-capa-add').forEach(m => m.remove());
+  const menu = document.createElement('div'); menu.className = 'menu-capa-add';
+  menu.style.cssText = 'position:fixed; z-index:9999; background:#fff; border:1px solid #cbd5e1; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.15); padding:4px 0; font-size:12px; min-width:200px;';
+  const r = ev.currentTarget && ev.currentTarget.getBoundingClientRect ? ev.currentTarget.getBoundingClientRect() : null;
+  menu.style.left = Math.max(4, Math.min(window.innerWidth - 220, r ? r.left - 80 : ev.clientX)) + 'px'; menu.style.top = Math.min(window.innerHeight - 140, r ? r.bottom + 2 : ev.clientY) + 'px';
+  const nom = decodeURIComponent(nombreCod || ''), it = (t, f) => '<div style="padding:6px 12px; cursor:pointer;" onmouseover="this.style.background=\'#f1f5f9\'" onmouseout="this.style.background=\'\'" onclick="descargarNodoI(' + idx + ',[' + ids.join(',') + '],\'' + nombreCod + '\',\'' + f + '\')">' + t + '</div>';
+  menu.innerHTML = '<div style="padding:4px 12px 6px; color:#64748b; font-size:11px; border-bottom:1px solid #e2e8f0;">Descargar «' + esc(nom) + '» (' + ids.length + ')</div>' + it('🌍 KMZ', 'kmz') + it('📦 Shapefile · GeoJSON · DXF…', 'proy') + it('📊 Excel', 'xls');
+  document.body.appendChild(menu);
+  const cerrar = () => { menu.remove(); document.removeEventListener('click', cerrar); };
+  setTimeout(() => document.addEventListener('click', cerrar), 10);
+};
+window.descargarNodoI = (idx, ids, nombreCod, fmt) => {
+  const ul = userLayers[idx]; if (!ul) return;
+  const sub = ids.map(i => ul.features[i]).filter(Boolean).map(f => Object.assign({}, f, { _oculto: false }));
+  if (!sub.length) { alert('Esta carpeta no tiene elementos.'); return; }
+  const nom = decodeURIComponent(nombreCod || ''), base = String(ul.name || 'capa').replace(/\.[^/.]+$/, '');
+  const tmp = Object.assign({}, ul, { name: base + ' · ' + nom, features: sub, geojson: { type: 'FeatureCollection', features: sub }, _tmpNodo: true });
+  userLayers.push(tmp); const k = userLayers.length - 1;
+  try { if (fmt === 'kmz') descargarCapaUsuarioKMZ(k); else if (fmt === 'xls') descargarExcelCapa(k); else exportarCapaProy(k); }
+  finally { const p = userLayers.indexOf(tmp); if (p >= 0) userLayers.splice(p, 1); }
+};
 
 // Convierte una fila de Excel/CSV (UTM, grados decimales o grados ° ′ ″) a un punto WGS84; null si no tiene coordenadas válidas
 function convertirFilaCoord(row, xKey, yKey) {
@@ -4777,11 +4971,18 @@ async function procesarArchivoLocal(file) {
           }
         }
         else if (ext === 'kml') {
-          const dom = new DOMParser().parseFromString(e.target.result, 'text/xml');
-          geojsonFeatureCol = kmlConCarpetas(dom);
+          const rk = kmlAFeatureCollection(e.target.result);
+          geojsonFeatureCol = rk.fc; window._kmlDiag = rk.diag;
         }
         else if (ext === 'kmz' || ext === 'zip') {
-          const zip = await JSZip.loadAsync(e.target.result);
+          let zip = null;
+          try { zip = await JSZip.loadAsync(e.target.result); }
+          catch (ez) {   // algunos «.kmz» en realidad son un KML sin comprimir
+            let tx = ''; try { tx = new TextDecoder('utf-8').decode(e.target.result); } catch (e2) {}
+            if (/<kml[\s>]/i.test(tx)) { const rk0 = kmlAFeatureCollection(tx); geojsonFeatureCol = rk0.fc; window._kmlDiag = rk0.diag; }
+            else { alert(`${fileName} no se pudo abrir como KMZ/ZIP (archivo dañado o incompleto). Ábrelo en Google Earth y vuelve a guardarlo como KMZ.`); return resolve(false); }
+          }
+          if (zip) {
           const tieneShp = Object.keys(zip.files).some(n => /\.shp$/i.test(n));
           let kmlStr = null;
           if (tieneShp) {
@@ -4789,21 +4990,22 @@ async function procesarArchivoLocal(file) {
             geojsonFeatureCol = rs.fc;
             window._shpDatumResuelto = rs.datumResuelto;
           } else {
+          const kmls = [];
           for (let relPath in zip.files) {
+            if (zip.files[relPath].dir || /^__MACOSX\//.test(relPath)) continue;
             if (relPath.toLowerCase().endsWith('.kml') || relPath.toLowerCase().endsWith('.xml')) {
               const text = await zip.files[relPath].async('text');
-              if (text && text.includes('<kml')) {
-                kmlStr = text;
-                break;
-              }
+              if (text && /<kml[\s>]/i.test(text)) kmls.push({ ruta: relPath, text: text });
             }
           }
-          if (kmlStr) {
-            const dom = new DOMParser().parseFromString(kmlStr, 'text/xml');
-            geojsonFeatureCol = kmlConCarpetas(dom);
+          if (kmls.length) {
+            kmlStr = true;
+            const rk = kmlVariosAFeatureCollection(kmls);
+            geojsonFeatureCol = rk.fc; window._kmlDiag = rk.diag;
           } else {
             alert(`No se encontró un shapefile (.shp) ni un KML válido dentro de ${fileName}.`);
             return resolve(false);
+          }
           }
           }
         }
@@ -4903,6 +5105,7 @@ async function procesarArchivoLocal(file) {
               const c = colorDe(ft);
               const gType = ft && ft.geometry ? ft.geometry.type : '';
               if (gType.includes('Point')) return { radius: 5, fillColor: c, color: '#ffffff', weight: 1.5, fillOpacity: 1.0, opacity: 1.0 };
+              if (ft && ft._estKml) return kmlEstiloObj(ft, null);
               return { color: c, weight: 2, fillColor: c, fillOpacity: 0.35 };
             },
             onEachFeature: (ft, l) => {
@@ -4930,6 +5133,7 @@ async function procesarArchivoLocal(file) {
           userLayers.push({
             name: (window._ultPSAD56 && /PSAD56.*(→ WGS84|convertido a WGS84)/.test(window._ultPSAD56)) ? (/psad[\s_\-]*(19)?56/i.test(fileName) ? fileName.replace(/psad[\s_\-]*(19)?56/ig, 'WGS84') : (/wgs[\s_\-]*84/i.test(fileName) ? fileName : fileName.replace(/(\.[A-Za-z0-9]+)?$/, '_WGS84$1'))) : fileName,
             color: colorCapa,
+            estKml: geojsonFeatureCol.features.some(f => f._estKml),
             layer: layer,
             features: geojsonFeatureCol.features,
             geojson: geojsonFeatureCol,
@@ -4968,7 +5172,7 @@ async function procesarArchivoLocal(file) {
           try { const uV = userLayers[userLayers.length - 1]; if (uV && uV.vertCampo && addMsg) addMsg.insertAdjacentHTML('beforeend', '<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:8px 10px; margin-top:8px; font-size:11.5px; color:#1e3a8a;">⬠ Se reconocieron <b>vértices</b> en el campo «' + esc(uV.vertCampo) + '»' + (uV.vertGrupo ? ' agrupados por «' + esc(uV.vertGrupo) + '»' : '') + '. <button type="button" class="btn" style="font-size:11.5px; padding:5px 10px; margin-top:5px; width:100%;" onclick="generarPoligonosVertices(' + (userLayers.length - 1) + ')">⬠ Generar polígono(s)</button></div>'); } catch (e) {}
           resolve(true);
         } else {
-          alert(`No se detectaron coordenadas válidas en ${fileName}.`);
+          alert(`No se detectaron coordenadas válidas en ${fileName}.` + (window._kmlDiag ? '\n\n' + window._kmlDiag : '')); window._kmlDiag = '';
           resolve(false);
         }
       } catch (err) {
@@ -12530,7 +12734,7 @@ async function construirXlsxPerfil(JSZipRef, spec) {
   const gxLL = (G, x, y) => proj4(G.def, SAT_WGS, [G.x0 + x * G.res, G.y0 - y * G.res]);
   const gxPx = (G, ll) => { const q = proj4(SAT_WGS, G.def, ll); return [(q[0] - G.x0) / G.res, (G.y0 - q[1]) / G.res]; };
   const gxNorm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  const gxCsv = (filas) => '﻿' + filas.map(f => f.map(c => { const s = String(c == null ? '' : c); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n');
+  const gxCsv = (filas) => '\uFEFF' + filas.map(f => f.map(c => { const s = String(c == null ? '' : c); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n');
   const gxBajar = (nombre, texto, tipo) => descargarBlob(new Blob([texto], { type: tipo || 'text/csv;charset=utf-8' }), nombre);
   const gxFeats = ul => ((ul.geojson && ul.geojson.features) || ul.features || []);
   const gxPropsClave = f => Object.keys((f && f.properties) || {}).filter(k => !/^(geom|geom_s)$/.test(k) && !/^_/.test(k) && !/<[a-z]/i.test(String((f.properties || {})[k])));
@@ -14105,7 +14309,7 @@ async function construirXlsxPerfil(JSZipRef, spec) {
   function ecoPtGeo() { if (!ECO.puntos.length) { ecoMsg('No hay puntos.', true); return; } descargarBlob(new Blob([JSON.stringify({ type: 'FeatureCollection', name: 'puntos_validacion', features: ecoPtFeatures().map(f => ({ type: 'Feature', geometry: f.geometry, properties: f.properties })) })], { type: 'application/geo+json' }), 'PUNTOS_VALIDACION_WGS84.geojson'); }
   function ecoPtCSV() {
     if (!ECO.puntos.length) { ecoMsg('No hay puntos.', true); return; } const fs = ecoPtFeatures(), cab = Object.keys(fs[0].properties), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const txt = '﻿' + cab.join(';') + '\r\n' + fs.map(f => cab.map(k => q(f.properties[k])).join(';')).join('\r\n'); descargarBlob(new Blob([txt], { type: 'text/csv;charset=utf-8' }), 'PUNTOS_VALIDACION.csv');
+    const txt = '\uFEFF' + cab.join(';') + '\r\n' + fs.map(f => cab.map(k => q(f.properties[k])).join(';')).join('\r\n'); descargarBlob(new Blob([txt], { type: 'text/csv;charset=utf-8' }), 'PUNTOS_VALIDACION.csv');
   }
 
 
@@ -14207,9 +14411,9 @@ async function construirXlsxPerfil(JSZipRef, spec) {
   });
 })();
 
-const MANUAL_VERSION = "1 de diciembre de 2026 · v21";
+const MANUAL_VERSION = "3 de diciembre de 2026 · v22";
 const MANUAL = [{"id": "inicio", "icono": "🧭", "titulo": "Primeros pasos", "resumen": "Mapa 2D/3D con capas del portal, tus propios datos, herramientas de análisis y trekking.", "pasos": ["<b>Barra lateral:</b> busca un lugar y activa capas con su casilla.", "<b>Barra superior:</b> Leyenda, Add Data, Procesamiento, Teledetección, Terreno, Hidrología, Gestión territorial, Trekking, Vista 3D y Manual.", "<b>Mapa base:</b> globo arriba a la derecha.", "<b>Coordenadas:</b> la barra inferior muestra coordenadas y altitud bajo el cursor."], "probar": [["Abrir la Leyenda", "pnl:leyenda"]]}, {"id": "capas", "icono": "🗂️", "titulo": "Capas e identificación", "resumen": "Activa capas y consulta cada elemento con un clic.", "pasos": ["Marca la casilla de la capa. Si dice «Zoom n+», acércate.", "Haz clic sobre un elemento para ver sus atributos.", "En Leyenda ves los colores de las capas activas."], "probar": [["Abrir la Leyenda", "pnl:leyenda"]]}, {"id": "adddata", "icono": "📂", "titulo": "Add Data", "resumen": "Carga tus archivos o escribe coordenadas.", "pasos": ["Elige Excel, CSV, KML/KMZ, GeoJSON, GPX, ZIP (shapefile), DXF o DWG.", "Pestaña <b>Puntos</b>: escribe nombre, este, norte y zona. Elige el <b>símbolo</b> (círculo, chincheta, cuadrado, triángulo, rombo, estrella, bandera, cruz u objetivo) y el <b>color</b>, como en Google Earth; puedes cambiarlos después en cada punto de la lista. Con <b>🖱 Colocar puntos con clic en el mapa</b> cada clic agrega un punto (Esc para terminar). El KMZ conserva el símbolo y el color.", "<b>CAD en PSAD56:</b> elige Datum PSAD56, carga el archivo y pulsa <b>🔁 Convertir esta capa a WGS84</b>.", "Cada capa se descarga en KMZ o Excel desde su menú ⋮ (también en shapefile, GeoJSON o DXF con proyección UTM).", "Los polígonos reciben AREA_HA y AREA_M2 automáticamente.", "<b>Monitoreo biológico:</b> descarga la plantilla, llena AVES, ANFIBIOS y MAMIFEROS y pulsa <b>🧬 Generar</b>: queda en 3 carpetas, cada una de un color.", "<b>Editar puntos:</b> en la lista de capas, pulsa «✏️ Editar puntos». Cambia atributos o coordenadas en la tabla (Este, Norte, Zona o Longitud, Latitud: las demás se recalculan), ubica el punto con un clic en el mapa (📍) o elimínalo. Los transectos, parcelas, polígonos y proyecciones de sondajes se actualizan solos, y luego descargas en KMZ, Shapefile o Excel.", "<b>✥ Mover puntos:</b> en la lista de capas pulsa «✥ Mover puntos» y arrastra cada punto naranja a su lugar, sin abrir el editor. Se actualizan Este/Norte/Zona y las capas derivadas. Pulsa «Listo» o Esc para terminar. Con la búsqueda o el botón de zoom de la tabla, la estación aparece con un aro y su nombre.", "<b>▨ Relleno:</b> en las capas de polígonos, el botón «Relleno: SÍ/NO» quita el difuminado y deja solo el borde.", "<b>Etiquetas en el mapa:</b> al cargar un Excel simple (columnas como Estación, Punto, Pozo, Código o Nombre, más Este y Norte) cada punto muestra su etiqueta. Con la plantilla de sondajes se ve el código de cada sondaje; si varios comparten la plataforma (misma coordenada) las etiquetas se apilan para leerlas todas. Las plantillas de estaciones y transectos no cambian.", "<b>Vértices a Google Earth:</b> si cargas un Excel con vértices y generas el polígono, su KMZ trae dos carpetas: «Polígonos» y «Vértices» (un grupo por polígono), con el mismo nombre de etiqueta que ves en el mapa. Los archivos descargados ya no llevan el sufijo «_GoogleEarth».", "<b>Excel con varias pestañas:</b> cada pestaña es una carpeta con su propio color en el mapa, en la lista y en el KMZ. Las plantillas de monitoreo y de sondajes se descargan desde este mismo panel."], "probar": [["Abrir Add Data", "pnl:add"]]}, {"id": "consultas", "icono": "🔎", "titulo": "Consultas", "resumen": "Atributos, cruce espacial y distancias en un solo panel.", "pasos": ["<b>Atributos:</b> capa, campo, criterio y valor.", "<b>Cruce:</b> capa de entrada y capa de referencia.", "<b>Distancias:</b> distancia más corta a lagunas, humedales, etc.", "Descarga en Excel, CSV o KMZ."], "probar": [["Abrir Consultas", "pnl:query"]]}, {"id": "dibujar", "icono": "✏️", "titulo": "Dibujar", "resumen": "Marcas, rutas y polígonos como en Google Earth.", "pasos": ["Elige Marca, Ruta o Polígono y haz clic en el mapa (doble clic para terminar).", "Edita color, nombre y vértices con ✎. En las <b>marcas</b> también eliges el <b>símbolo</b> (chincheta, círculo, cuadrado, triángulo, rombo, estrella, bandera, cruz u objetivo) junto al color, como en Google Earth; la marca nueva usa el último símbolo elegido y el KMZ lo conserva.", "<b>Carpetas:</b> pulsa «📁 Nueva carpeta», escribe su nombre (por ejemplo «Estaciones de agua») y arrastra tus marcas, rutas o polígonos desde el asa ⠿ hasta la carpeta; en el celular usa el selector «Sin carpeta» de cada elemento. La carpeta con ● es la activa: lo que dibujes después entra ahí solo (toca «Sin carpeta» para dejar de usarla). El KMZ conserva las carpetas y el Excel crea una pestaña por carpeta, con su nombre (lo suelto va en «Sin carpeta»).", "Descarga en KMZ, GeoJSON o Excel. Todas las descargas del portal abren el cuadro <b>Guardar archivo</b>: cambias el nombre y, en Chrome o Edge de PC, eliges la carpeta."], "probar": [["Abrir Dibujar", "pnl:draw"]]}, {"id": "satelite", "icono": "🛰️", "titulo": "Satélite y DEM", "resumen": "Índices (NDVI y otros), imagen satelital y DEM con curvas de nivel.", "pasos": ["Define el <b>área de estudio</b> (rectángulo, polígono o capa cargada): el panel se oculta mientras eliges y vuelve al terminar. Debajo eliges si lleva <b>relleno</b>, <b>borde</b>, su color, grosor y tipo de línea (por defecto solo borde).", "Elige producto, satélite y fechas. Puedes rellenar vacíos con radar Sentinel-1.", "Pulsa Procesar y descarga GeoTIFF, imagen o curvas.", "Los shapefiles de los resultados (índices, procesos, lagunas, bofedales y la <b>📦 Pendiente en clases</b>) salen en .zip con la simbología: <b>.qml</b> (QGIS), <b>.lyrx</b> (ArcGIS Pro) y <b>.sld</b>, con los mismos colores del mapa. Arrastra el .qml junto al .shp o impórtalo en la capa. Para <b>ArcMap</b> (no abre esos formatos) el .zip trae <b>*_colores_ArcMap.csv</b> con los colores en RGB; asígnalos una vez en Valores únicos y guarda tu .lyr.", "Con <b>🧹 Quitar área y resultados</b> empiezas de cero."], "probar": [["Abrir Satélite y DEM", "pnl:sat"]]}, {"id": "perfil", "icono": "⛰️", "titulo": "Perfil topográfico", "resumen": "Perfil de una sección con DEM, curvas o relieve web.", "pasos": ["Pulsa <b>Trazar sección en el mapa</b> (clic = vértice, doble clic = terminar) o elige una línea cargada.", "Elige la fuente de altitud y pulsa Generar perfil.", "Descarga en PNG, DXF o Excel."], "probar": [["Abrir Perfil", "pnl:perfil"]]}, {"id": "hidrologia", "icono": "💧", "titulo": "Hidrología", "resumen": "Delimita cuencas, calcula sus parámetros y traza hidroisohipsas.", "pasos": ["<b>Cuenca y red de drenaje:</b> define el área de estudio, marca el punto de salida (opcional) y elige si subdividir: <b>Pfafstetter</b> (código oficial de la ANA) o por <b>área objetivo</b>. Cada unidad se clasifica en microcuenca, subcuenca o cuenca según su área.", "<b>Parámetros morfométricos:</b> forma, relieve, pendiente, orden de los ríos (Strahler), densidad de drenaje y tiempo de concentración, con curva hipsométrica y perfil del cauce.", "<b>Hidroisohipsas:</b> carga los pozos (descarga antes la plantilla), elige el campo del nivel y el método (kriging o IDW). Opcional: manantiales y lagunas como puntos de control. La plantilla Excel trae las hojas Pozos y Manantiales; las lagunas se cargan como polígonos (Shapefile .zip, KMZ o GeoJSON). Se generan las curvas, la dirección del flujo y el error de validación. Con <b>Clasificar en 3 zonas</b> (activa por defecto) el nivel se separa en recarga, tránsito y recarga, y descarga con tus cortes (4000, 4100, 4300, 4350, 4450, 4500, 4650: son referenciales). Si tus pozos no caen en esos rangos, los cortes se ajustan en la misma proporción a tus datos; elige «Usar mis rangos tal cual» para evitarlo. Puedes indicar un polígono como área de estudio.", "<b>📦 Zonas:</b> descarga un .zip con la clasificación en GeoTIFF (6 clases y 3 zonas), el shapefile de polígonos, las isolíneas conceptuales (límites de zona y de clase) y la simbología (.qml, .lyrx, .sld). Son una clasificación conceptual: valídala con la geología y los manantiales.", "Los resultados quedan en Add Data y el informe se descarga en Word."], "probar": [["Abrir Hidrología", "pnl:hid"]]}, {"id": "terreno", "icono": "🏔️", "titulo": "Terreno: susceptibilidad, cuenca visual y volumen", "resumen": "Perfil, DEM y tres análisis del relieve, en el menú Terreno.", "pasos": ["<b>Susceptibilidad (movimientos en masa):</b> combina pendiente, cercanía a cauces y relieve con tus capas (geología, cobertura) y pesos propios. Si cargas un inventario, valida con el AUC.", "<b>Cuenca visual:</b> marca uno o varios puntos de observación y obtén qué terreno se ve y desde cuántos puntos.", "<b>Volumen de desmonte:</b> dibuja el polígono, elige la superficie base y calcula el volumen sobre y bajo ella. Con Copernicus es referencial; usa un DEM de dron para cubicar."]}, {"id": "gestion", "icono": "🧭", "titulo": "Gestión territorial", "resumen": "Ficha de ubicación, matriz de exactitud, muestreo y láminas.", "pasos": ["<b>Ficha de ubicación:</b> coordenadas UTM de los vértices, distrito, área, altitud y cruce con las capas del portal, en Word.", "<b>Matriz de exactitud:</b> compara puntos de campo con el último mapa clasificado o con una capa y calcula exactitud global, kappa y exactitud por clase.", "<b>Diseño de muestreo:</b> aleatorio, sistemático o estratificado; descarga CSV o GPX para el GPS.", "<b>Lámina cartográfica:</b> elige uno o varios resultados de los procesos que ejecutaste (NDVI, pendiente, cuenca, etc.): la lámina los dibuja con su leyenda. Con «Fuera del área de estudio: Atenuar» (u «Ocultar») el área de estudio queda como borde y el resultado se ve completo; también puedes agregar tus capas, cuadrícula UTM o geográfica, norte y escala, y descargar en PNG o PDF."], "probar": [["Abrir Gestión territorial", "pnl:gest"]]}, {"id": "tiempo", "icono": "⏱️", "titulo": "Tiempo de recorrido", "resumen": "Distancia y tiempo de A a B de una ruta.", "pasos": ["Adjunta la ruta o elige una capa de líneas.", "Elige el modo (a pie, mula, vehículo…) y pulsa Calcular tiempo."], "probar": [["Abrir Tiempo", "pnl:tiempo"]]}, {"id": "regla", "icono": "📏", "titulo": "Regla", "resumen": "Mide distancias sobre el mapa.", "pasos": ["Haz clic para marcar puntos; se muestran tramos y total.", "Retroceso deshace, Supr limpia."], "probar": [["Abrir la Regla", "pnl:regla"]]}, {"id": "vista3d", "icono": "🌐", "titulo": "Vista 3D", "resumen": "El mapa en 3D con relieve.", "pasos": ["Pulsa Vista 3D. Arrastra para moverte, rueda para acercar.", "Mayús + rueda gira; Alt + rueda inclina."], "probar": [["Activar / desactivar 3D", "3d"]]}, {"id": "coordenadas", "icono": "📍", "titulo": "Coordenadas y UTM", "resumen": "Formato de coordenadas y cuadrícula UTM.", "pasos": ["Elige el formato en la barra inferior.", "Activa Zonas UTM y Cuadrantes para ver la cuadrícula."], "probar": [["Activar Zonas UTM", "zonas"], ["Activar Cuadrantes", "cuadr"]]}, {"id": "ubicacion", "icono": "🎯", "titulo": "Mi ubicación", "resumen": "Ubícate con el GPS o la red.", "pasos": ["Pulsa 📍 en el buscador. Si no es exacta, arrastra el punto azul.", "Guarda como marca o comparte con 📤."], "probar": [["Ubicarme ahora", "ubicacion"]]}, {"id": "trekking", "icono": "🥾", "titulo": "Trekking y video", "resumen": "Graba rutas, sigue una ruta meta y genera un video del recorrido.", "pasos": ["<b>Iniciar grabación</b> registra tu recorrido con GPS. Si <b>⏸ pausas</b> para un descanso o campamento (horas o días), la parada queda anotada con su duración.", "<b>Ruta meta:</b> carga un GPX, KML, KMZ o GeoJSON, trázala o usa una línea del mapa; muestra lo que falta para llegar. El resultado de la carga se ve debajo del botón.", "<b>Mis rutas:</b> repositorio de tus grabaciones y de las rutas que cargues. Filtra por Grabadas o Cargadas, agrega archivos, y úsalas cuando quieras (Ver, Seguir, Video, descargar). Se guardan en este equipo y navegador; descarga el GPX como respaldo.", "<b>Perfil de desnivel:</b> la ventana flotante se coloca al costado del panel de trekking para no taparlo.", "<b>🎬 Video:</b> elige formato, relieve del terreno (suave, marcado o muy marcado) y música; marca paradas e indica cuánto duraron (de 30 min a 3 días): se suman al tiempo total que aparece al final. Pulsa Generar."], "probar": [["Abrir Trekking", "pnl:trek"]], "tips": ["Si un GPX no carga, el mensaje indica el motivo (por ejemplo, que solo trae puntos sueltos)."]}];
-const MANUAL_NOV = {"id": "novedades", "icono": "🛠️", "titulo": "Novedades (solo administrador)", "resumen": "Cambios de esta versión.", "pasos": ["<b>Altitud con Copernicus GLO-30:</b> la altitud de las marcas de Dibujar (y de tu ubicación) se calcula con el modelo Copernicus GLO-30 de 30 m, el DEM global más confiable. La tarjeta y el Excel indican la fuente; si Copernicus no responde se usa un respaldo (Terrarium/SRTM) y se actualiza solo en la siguiente carga. Las marcas guardadas antes se recalculan al abrir el geoportal.", "<b>Excel de Dibujar por carpetas:</b> el Excel de tus dibujos trae una pestaña por cada carpeta, con el nombre que le diste, y una pestaña «Sin carpeta» para lo que no está en ninguna.", "<b>Correcciones:</b> el cuadro «Guardar archivo» tiene los botones del mismo tamaño; el KMZ guardado usa el nombre elegido también dentro de Google Earth (ya no aparece «mis_dibujos»); y arrastrar elementos entre carpetas ya no muestra la pantalla azul de «Suelta el archivo aquí» (solo aparece al arrastrar archivos desde el computador).", "<b>Carpetas en Dibujar:</b> crea carpetas con el nombre que quieras, arrastra marcas, rutas y polígonos a ellas; las nuevas entran en la carpeta activa y el KMZ las conserva.", "<b>Guardar como en todas las descargas:</b> KMZ, Excel, shapefile, imágenes y demás piden el nombre y, en Chrome o Edge de PC, la carpeta de destino.", "<b>Marcas con símbolo y color:</b> en Dibujar, cada marca tiene su símbolo y su color (como en Google Earth) y el KMZ y el Excel los conservan. Lo mismo vale para Add Data › Puntos, donde además se colocan puntos con clic en el mapa.", "<b>KMZ de polígonos con vértices:</b> el KMZ del polígono generado desde vértices incluye los vértices con su etiqueta; se quitó «_GoogleEarth» de los nombres de descarga.", "<b>Etiquetas automáticas:</b> los Excel simples (Estación, Punto, Pozo, Nombre…) y la plantilla de sondajes muestran sus códigos en el mapa; las etiquetas de sondajes en la misma plataforma se apilan.", "<b>Mover estaciones:</b> botón «✥ Mover puntos» en cada capa de puntos; se arrastran directo en el mapa y se recalculan las coordenadas y las capas derivadas.", "<b>Destello con nombre:</b> al ir a una estación desde la búsqueda o la tabla, el aro muestra el nombre de la estación (9 s).", "<b>Área de estudio:</b> relleno y borde opcionales (color, grosor, continuo/discontinuo); por defecto sin relleno. En las capas de polígonos, botón «▨ Relleno».", "<b>Hidroisohipsas por zonas:</b> 6 clases en recarga, tránsito y recarga, y descarga (cortes editables, ajuste automático a los datos, área de estudio opcional). Salida .zip con GeoTIFF (6 clases y 3 zonas), shapefile de polígonos, isolíneas conceptuales y simbología.", "<b>Simbología en la salida:</b> los shapefiles de índices (NDVI, etc.), procesos avanzados, lagunas y bofedales traen .qml (QGIS), .lyrx (ArcGIS Pro) y .sld con los colores del mapa, y un campo COLOR.", "<b>Pendiente en clases:</b> nuevo botón en Satélite y DEM (8 clases, D.S. 017-2009-AG) con simbología. Los .lyrx se generaron a mano y no se probaron en ArcGIS Pro. Para ArcMap, el .zip trae un CSV con los colores en RGB (el .lyr no se puede generar desde el navegador)."]};
+const MANUAL_NOV = {"id": "novedades", "icono": "🛠️", "titulo": "Novedades (solo administrador)", "resumen": "Cambios de esta versión.", "pasos": ["<b>KMZ/KML con simbología:</b> al cargarlo se conservan los colores, el grosor de línea y la transparencia del archivo. Si trae unidades por color (formaciones vegetales, cobertura, geología…), cada unidad aparece como carpeta con su color en el desglose de la capa; al picar un elemento del mapa se ven sus atributos. El botón ⬇️ junto a cada carpeta o unidad descarga solo esa parte (KMZ, Shapefile/GeoJSON/DXF o Excel); el menú de la capa descarga todo. Si un archivo no carga, el aviso ahora indica la causa (XML dañado, solo imágenes, NetworkLink, etc.).", "<b>Altitud con Copernicus GLO-30:</b> la altitud de las marcas de Dibujar (y de tu ubicación) se calcula con el modelo Copernicus GLO-30 de 30 m, el DEM global más confiable. La tarjeta y el Excel indican la fuente; si Copernicus no responde se usa un respaldo (Terrarium/SRTM) y se actualiza solo en la siguiente carga. Las marcas guardadas antes se recalculan al abrir el geoportal.", "<b>Excel de Dibujar por carpetas:</b> el Excel de tus dibujos trae una pestaña por cada carpeta, con el nombre que le diste, y una pestaña «Sin carpeta» para lo que no está en ninguna.", "<b>Correcciones:</b> el cuadro «Guardar archivo» tiene los botones del mismo tamaño; el KMZ guardado usa el nombre elegido también dentro de Google Earth (ya no aparece «mis_dibujos»); y arrastrar elementos entre carpetas ya no muestra la pantalla azul de «Suelta el archivo aquí» (solo aparece al arrastrar archivos desde el computador).", "<b>Carpetas en Dibujar:</b> crea carpetas con el nombre que quieras, arrastra marcas, rutas y polígonos a ellas; las nuevas entran en la carpeta activa y el KMZ las conserva.", "<b>Guardar como en todas las descargas:</b> KMZ, Excel, shapefile, imágenes y demás piden el nombre y, en Chrome o Edge de PC, la carpeta de destino.", "<b>Marcas con símbolo y color:</b> en Dibujar, cada marca tiene su símbolo y su color (como en Google Earth) y el KMZ y el Excel los conservan. Lo mismo vale para Add Data › Puntos, donde además se colocan puntos con clic en el mapa.", "<b>KMZ de polígonos con vértices:</b> el KMZ del polígono generado desde vértices incluye los vértices con su etiqueta; se quitó «_GoogleEarth» de los nombres de descarga.", "<b>Etiquetas automáticas:</b> los Excel simples (Estación, Punto, Pozo, Nombre…) y la plantilla de sondajes muestran sus códigos en el mapa; las etiquetas de sondajes en la misma plataforma se apilan.", "<b>Mover estaciones:</b> botón «✥ Mover puntos» en cada capa de puntos; se arrastran directo en el mapa y se recalculan las coordenadas y las capas derivadas.", "<b>Destello con nombre:</b> al ir a una estación desde la búsqueda o la tabla, el aro muestra el nombre de la estación (9 s).", "<b>Área de estudio:</b> relleno y borde opcionales (color, grosor, continuo/discontinuo); por defecto sin relleno. En las capas de polígonos, botón «▨ Relleno».", "<b>Hidroisohipsas por zonas:</b> 6 clases en recarga, tránsito y recarga, y descarga (cortes editables, ajuste automático a los datos, área de estudio opcional). Salida .zip con GeoTIFF (6 clases y 3 zonas), shapefile de polígonos, isolíneas conceptuales y simbología.", "<b>Simbología en la salida:</b> los shapefiles de índices (NDVI, etc.), procesos avanzados, lagunas y bofedales traen .qml (QGIS), .lyrx (ArcGIS Pro) y .sld con los colores del mapa, y un campo COLOR.", "<b>Pendiente en clases:</b> nuevo botón en Satélite y DEM (8 clases, D.S. 017-2009-AG) con simbología. Los .lyrx se generaron a mano y no se probaron en ArcGIS Pro. Para ArcMap, el .zip trae un CSV con los colores en RGB (el .lyr no se puede generar desde el navegador)."]};
 let manualSel = 0, manualTodo = false;
 const manualNorm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const manualTexto = s => manualNorm([s.titulo, s.resumen].concat(s.pasos || [], s.tips || [], (s.tabla || []).map(r => r.join(' '))).join(' ').replace(/<[^>]+>/g, ' '));
