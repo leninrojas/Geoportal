@@ -1,6 +1,6 @@
 {
-  "name": "GeoPortal",
-  "short_name": "GeoPortal",
+  "name": "Geoportal GIS - Geoprocesamiento",
+  "short_name": "Geoportal GIS",
   "description": "Geoportal con mapas, capas y trekking con GPS que funciona sin conexión",
   "id": "./",
   "start_url": "./",
