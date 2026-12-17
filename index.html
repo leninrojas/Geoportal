@@ -2166,6 +2166,10 @@ const CAPAS = [
     campos:[{key:'cod_glac',label:'Código'},{key:'cordillera',label:'Cordillera'},{key:'area_km2',label:'Área (km²)'}],
     etiqueta:null, minZoom:8, labelZoom:12, porVista:true, max:3000, weight:1, borde:'#0284c7', fillOpacity:0.4, canvas:true, zoomEnPlace:true },
 
+  { key:'bof', fuenteTxt:'INAIGEM 2023', listaNombre:'Bofedales', grupo:'ecosistemas', tabla:'invent_bof_inaigem_2023', nombre:'Bofedales INAIGEM 2023', leyenda:'Bofedal', color:'#16a34a', pane:'p_bof', tipoSimbolo:'rect',
+    campos:[{key:'nomb_uh',label:'Unidad hidrográfica'},{key:'macrozona',label:'Macrozona'},{key:'area_ha',label:'Área (ha)'}],
+    etiqueta:null, minZoom:11, labelZoom:99, porVista:true, max:6000, weight:0.8, borde:'#166534', fillOpacity:0.45, canvas:true, zoomEnPlace:true },
+
   { key:'cpp', fuenteTxt:'Geoperú', listaNombre:'Centros Poblados', grupo:'social', tabla:'centros_poblados_geoperu', nombre:'Centros Poblados GeoPerú', leyenda:'Centro Poblado', color:'#22c55e', pane:'p_cpp', tipoSimbolo:'circle', borde:'#000000',
     campos:[{key:'tipo',label:'Tipo'},{key:'dpto',label:'Departamento'},{key:'prov',label:'Provincia'},{key:'dist',label:'Distrito'},{key:'cp_etiq',label:'Etiqueta'}],
     etiqueta:'cp_etiq', minZoom:10, labelZoom:12, porVista:true, max:3000, weight:1, fillOpacity:0.9, canvas:false, zoomEnPlace:true },
@@ -2205,6 +2209,7 @@ const POPUP_CAMPOS = {
   hum: { dedup: true, tituloPopup: 'Humedales costeros', popup: [['Nombre', ['nomef', 'nombre', 'nom_ef', 'nombre_ef'], /^(nombre|nom_?ef)/i], ['Departamento', DEP_K, DEP_R], ['Distrito', DIS_K, DIS_R], ['Provincia', PRV_K, PRV_R]] },
   lom: { dedup: true, tituloPopup: 'Lomas costeras', tituloColor: '#854d0e', popup: [['Nombre', ['nomef', 'nombre', 'nom_ef', 'nombre_ef'], /^(nombre|nom_?ef)/i], ['Departamento', DEP_K, DEP_R], ['Distrito', DIS_K, DIS_R], ['Provincia', PRV_K, PRV_R]] },
   gla: { tituloPopup: 'Glaciares', popup: [['Cuenca', ['cuenca', 'nom_cuenca', 'nombre_cue', 'cuenca_'], /cuenca/i], ['Cordillera', ['cordillera', 'cordiller'], /cordill/i], ['Vertiente', ['vertiente', 'vert'], /vertien/i], ['Departamento', DEP_K, DEP_R], ['Provincia', PRV_K, PRV_R], ['Distrito', DIS_K, DIS_R]] },
+  bof: { tituloPopup: 'Bofedales', popup: [['Unidad hidrográfica', ['nomb_uh'], /nomb_uh|nom_uh/i], ['Vertiente', ['vertiente'], /vertien/i], ['Macrozona', ['macrozona'], /macroz/i], ['Área (ha)', ['area_ha'], /area/i], ['Departamento', ['nomb_dep'].concat(DEP_K), DEP_R], ['Provincia', ['nomb_prov'].concat(PRV_K), PRV_R], ['Distrito', ['nomb_dist'].concat(DIS_K), DIS_R]] },
   ram: { dedup: true, popup: [['Nombre', ['nombre', 'nom_ramsar', 'sitio'], /^(nombre|sitio)/i], ['Ubicación', ['ubicacion', 'ubicación', 'ubicac'], /ubica/i]] },
   uh: { popup: [['Código GDB', ['codigo_gdb', 'cod_gdb', 'cod_uh', 'codigo', 'cod_unidad', 'codigo_uh'], /gdb|^cod/i], ['Nombre UH', ['nom_uh', 'nombre_uh', 'nombre', 'nom_unidad'], /^nom/i]] },
   cpp: { dedup: true, popup: [['CP', ['cp_etiq', 'nom_cp', 'cp', 'centro_pob', 'cp_nombre', 'nombre'], /^(cp|centro|nom_?cp|nombre)/i], ['Tipo', ['tipo', 'ttpo', 'tipo_cp'], /^t(i)?po/i], ['Departamento', DEP_K, DEP_R], ['Provincia', PRV_K, PRV_R], ['Distrito', DIS_K, DIS_R]] },
@@ -2252,7 +2257,7 @@ const hdrBase = { apikey: SUPABASE_KEY, get Authorization() { return 'Bearer ' +
 const map = L.map('map', { maxZoom: 22, minZoom: 4, zoomControl: false, maxBounds: [[-85.05, -180], [85.05, 180]], maxBoundsViscosity: 1.0 }).fitBounds(PERU, { padding: [28, 28], maxZoom: 5.5 });
 L.control.zoom({ position: 'topright' }).addTo(map);
 
-[['p_dep',410],['p_prov',420],['p_dist',430],['p_uh',435],['p_lag',436],['p_hum',437],['p_lom',438],['p_gla',439],['p_ram',439],['p_cat',440],['p_pas',444],['p_cpp',441],['p_pob',442],['p_com',443],['p_add',450],['p_add_lin',452],['p_add_pts',456],['p_hl',470]].forEach(p => {
+[['p_dep',410],['p_prov',420],['p_dist',430],['p_uh',435],['p_lag',436],['p_hum',437],['p_lom',438],['p_gla',439],['p_bof',439],['p_ram',439],['p_cat',440],['p_pas',444],['p_cpp',441],['p_pob',442],['p_com',443],['p_add',450],['p_add_lin',452],['p_add_pts',456],['p_hl',470]].forEach(p => {
   map.createPane(p[0]).style.zIndex = p[1];
 });
 // Capas agregadas (KMZ, KML, Excel, SHP, GeoJSON, GPX, DXF): los polígonos quedan abajo (p_add), las líneas en medio (p_add_lin)
@@ -13567,7 +13572,7 @@ async function construirXlsxPerfil(JSZipRef, spec) {
   // =====================================================================
   //  FICHA DE UBICACIÓN
   // =====================================================================
-  const GX_CAPAS_FICHA = ['cat', 'lag', 'hum', 'lom', 'gla', 'ram', 'pas', 'com', 'uh', 'cpp', 'pob'], GX_FICHA_DEF = ['cat', 'lag', 'hum', 'gla', 'ram', 'com', 'uh'];
+  const GX_CAPAS_FICHA = ['cat', 'lag', 'hum', 'lom', 'gla', 'bof', 'ram', 'pas', 'com', 'uh', 'cpp', 'pob'], GX_FICHA_DEF = ['cat', 'lag', 'hum', 'gla', 'bof', 'ram', 'com', 'uh'];
   AV_HTML.gficha = () => gxFl(gxTx('gf-nom', 'Nombre del proyecto', '', 'p. ej. Proyecto Los Andes'), gxTx('gf-tit', 'Titular', '', '')) + gxFl(gxTx('gf-cod', 'Código / expediente', '', ''), gxIn('gf-rad', 'Buscar hasta (km)', 5)) +
     gxT('Polígono del proyecto') + '<select id="gf-capa" style="' + gxEst + '"><option value="">Área de estudio</option>' + gxOpcCapas(/Polygon/).replace(/<option value="">[^<]*<\/option>/, '') + '</select>' +
     gxT('Capas del geoportal a cruzar') + '<div style="display:flex; flex-wrap:wrap; gap:2px 12px;">' + GX_CAPAS_FICHA.map(k => { const c = CAPAS.find(q => q.key === k); return c ? '<label style="display:flex; align-items:center; gap:5px; font-size:12px; cursor:pointer;"><input type="checkbox" id="gf-c-' + k + '"' + (GX_FICHA_DEF.indexOf(k) >= 0 ? ' checked' : '') + '> ' + escS(c.nombre) + '</label>' : ''; }).join('') + '</div>' + gxCk('gf-dem', 'Altitud y pendiente (DEM Copernicus)', true) + gxCk('gf-vert', 'Tabla de vértices en UTM', true);
