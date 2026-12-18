@@ -1,6 +1,6 @@
 /* GeoPortal · service worker: permite abrir la app y ver los mapas descargados sin internet.
    No toca Supabase, clima ni servicios satelitales (siempre van directo a la red). */
-const VER = 'v17';
+const VER = 'v20';
 const APP = 'geoportal-app-' + VER;       // código de la aplicación y librerías
 const TILES = 'geoportal-tiles-v1';       // mapas base y DEM (también los llena la propia página)
 const LIBS = [
@@ -61,6 +61,17 @@ async function catalogo(req) {
     return (await c.match('capas.json')) || Response.error();
   }
 }
+// Manifest e íconos: red primero (sin caché HTTP) para que un cambio de ícono o nombre llegue enseguida; sin señal, la copia guardada
+async function identidad(req) {
+  const c = await caches.open(APP);
+  try {
+    const r = await fetch(req.url, { cache: 'no-store' });
+    if (r && r.ok) c.put(req, r.clone());
+    return r;
+  } catch (e) {
+    return (await c.match(req, { ignoreSearch: true })) || Response.error();
+  }
+}
 // Librerías (versión fija): copia guardada primero; si falta, red y se guarda
 async function libreria(req) {
   const c = await caches.open(APP), hit = await c.match(req.url);
@@ -95,6 +106,7 @@ self.addEventListener('fetch', ev => {
   if (u.origin === self.location.origin) {
     if (req.mode === 'navigate') { ev.respondWith(pagina(req)); return; }
     if (/\/capas\.json$/.test(u.pathname)) { ev.respondWith(catalogo(req)); return; }
+    if (/\/(manifest\.webmanifest|icon-[^/]*\.png|apple-touch-icon[^/]*\.png)$/.test(u.pathname)) { ev.respondWith(identidad(req)); return; }
     ev.respondWith(caches.open(APP).then(c => c.match(req, { ignoreSearch: true })).then(h => h || fetch(req)).catch(() => Response.error()));
     return;
   }

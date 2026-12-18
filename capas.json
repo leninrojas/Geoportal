@@ -7,10 +7,28 @@
    "principal": true
   }
  ], 
- "actualizado": "2026-12-17 07:00:56", 
+ "actualizado": "2026-12-17 22:15:23", 
  "capas": [
   {
-   "id": "CODIGOU", 
+   "fc": "Ecosistemas_Fragiles\\ANP_Nacional_SERNANP_2026", 
+   "bbox": [
+    -81.3254, 
+    -17.7482, 
+    -68.7123, 
+    -0.0765
+   ], 
+   "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "ANP Nacional SERNANP 2026", 
+   "columnas": [
+    "anp_cate", 
+    "anp_nomb"
+   ], 
+   "tabla": "anp_nacional_sernanp_2026", 
+   "id": "GlobalID"
+  }, 
+  {
+   "tabla": "catastro_minero", 
    "fc": "Catastro_Minero\\Concesiones_Mineras_2026", 
    "bbox": [
     -83.7676, 
@@ -18,9 +36,9 @@
     -68.7164, 
     -2.9551
    ], 
-   "nombre": "Concesiones Mineras 2026", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Concesiones Mineras 2026", 
    "columnas": [
     "concesion", 
     "depa", 
@@ -29,10 +47,10 @@
     "titular", 
     "zona"
    ], 
-   "tabla": "catastro_minero"
+   "id": "CODIGOU"
   }, 
   {
-   "id": "GlobalID", 
+   "tabla": "centros_poblados_geoperu", 
    "fc": "Social\\Centros_Poblados_GeoPeru", 
    "bbox": [
     -81.3059, 
@@ -40,9 +58,9 @@
     -68.7776, 
     -0.0957
    ], 
-   "nombre": "Centros Poblados GeoPeru", 
-   "geometria": "Point", 
    "proyecto": "base_geoportal", 
+   "geometria": "Point", 
+   "nombre": "Centros Poblados GeoPeru", 
    "columnas": [
     "cp_etiq", 
     "dist", 
@@ -52,10 +70,10 @@
     "prov", 
     "tipo"
    ], 
-   "tabla": "centros_poblados_geoperu"
+   "id": "GlobalID"
   }, 
   {
-   "id": "GlobalID", 
+   "tabla": "comunidades", 
    "fc": "Social\\Comunidades", 
    "bbox": [
     -79.6482, 
@@ -63,18 +81,18 @@
     -68.6738, 
     -0.0422
    ], 
-   "nombre": "Comunidades", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Comunidades", 
    "columnas": [
     "nombre", 
     "pueblo_ind", 
     "tipo_comun"
    ], 
-   "tabla": "comunidades"
+   "id": "GlobalID"
   }, 
   {
-   "id": "OBJECTID", 
+   "tabla": "humedales_costeros_serfor", 
    "fc": "Ecosistemas_Fragiles\\Humedales_Costeros_SERFOR", 
    "bbox": [
     -80.6663, 
@@ -82,9 +100,9 @@
     -75.492, 
     -5.1988
    ], 
-   "nombre": "Humedales Costeros SERFOR", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Humedales Costeros SERFOR", 
    "columnas": [
     "docleg", 
     "fuente", 
@@ -95,9 +113,10 @@
     "nompro", 
     "supaha"
    ], 
-   "tabla": "humedales_costeros_serfor"
+   "id": "OBJECTID"
   }, 
   {
+   "id": "OBJECTID_12", 
    "fc": "Ecosistemas_Fragiles\\Invent_Bof_INAIGEM_2023_v2", 
    "bbox": [
     -79.9138, 
@@ -105,9 +124,9 @@
     -69.0636, 
     -4.6963
    ], 
-   "proyecto": "base_geoportal", 
-   "geometria": "Polygon", 
    "nombre": "Invent Bof INAIGEM 2023 v2", 
+   "geometria": "Polygon", 
+   "proyecto": "base_geoportal", 
    "columnas": [
     "area_ha", 
     "cod_uh", 
@@ -119,11 +138,10 @@
     "nomb_uh", 
     "vertiente"
    ], 
-   "tabla": "invent_bof_inaigem_2023", 
-   "id": "OBJECTID_12"
+   "tabla": "invent_bof_inaigem_2023"
   }, 
   {
-   "id": "OBJECTID", 
+   "tabla": "invent_glaciar_inaigem_2020", 
    "fc": "Ecosistemas_Fragiles\\Invent_Glaciar_INAIGEM_2020", 
    "bbox": [
     -77.8644, 
@@ -131,9 +149,9 @@
     -69.2216, 
     -8.3937
    ], 
-   "nombre": "Invent Glaciar INAIGEM 2020", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Invent Glaciar INAIGEM 2020", 
    "columnas": [
     "alt_max", 
     "alt_min", 
@@ -148,10 +166,10 @@
     "tipo", 
     "vert"
    ], 
-   "tabla": "invent_glaciar_inaigem_2020"
+   "id": "OBJECTID"
   }, 
   {
-   "id": "OBJECTID", 
+   "tabla": "lagos_lagunas_ign", 
    "fc": "Ecosistemas_Fragiles\\Lagos_Lagunas_IGN", 
    "bbox": [
     -80.8131, 
@@ -159,17 +177,17 @@
     -68.7174, 
     -0.1083
    ], 
-   "nombre": "Lagos Lagunas IGN", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Lagos Lagunas IGN", 
    "columnas": [
     "codigo", 
     "nom_lag"
    ], 
-   "tabla": "lagos_lagunas_ign"
+   "id": "OBJECTID"
   }, 
   {
-   "id": "ID", 
+   "tabla": "limite_departamental", 
    "fc": "Limites_Politicos\\Limite_Departamental", 
    "bbox": [
     -81.3282, 
@@ -177,18 +195,18 @@
     -68.6523, 
     -0.0386
    ], 
-   "nombre": "Limite Departamental", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Limite Departamental", 
    "columnas": [
     "capital", 
     "departamen", 
     "fuente"
    ], 
-   "tabla": "limite_departamental"
+   "id": "ID"
   }, 
   {
-   "id": "ID", 
+   "tabla": "limite_distrital", 
    "fc": "Limites_Politicos\\Limite_Distrital", 
    "bbox": [
     -81.3282, 
@@ -196,9 +214,9 @@
     -68.6523, 
     -0.0386
    ], 
-   "nombre": "Limite Distrital", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Limite Distrital", 
    "columnas": [
     "capital", 
     "departamen", 
@@ -207,10 +225,10 @@
     "nombprov", 
     "ubigeo"
    ], 
-   "tabla": "limite_distrital"
+   "id": "ID"
   }, 
   {
-   "id": "ID", 
+   "tabla": "limite_provincial", 
    "fc": "Limites_Politicos\\Limite_Provincial", 
    "bbox": [
     -81.3282, 
@@ -218,19 +236,19 @@
     -68.6523, 
     -0.0386
    ], 
-   "nombre": "Limite Provincial", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Limite Provincial", 
    "columnas": [
     "capital", 
     "departamen", 
     "fuente", 
     "nombprov"
    ], 
-   "tabla": "limite_provincial"
+   "id": "ID"
   }, 
   {
-   "id": "OBJECTID", 
+   "tabla": "lomas_costeras_serfor", 
    "fc": "Ecosistemas_Fragiles\\Lomas_Costeras_SERFOR", 
    "bbox": [
     -78.9613, 
@@ -238,9 +256,9 @@
     -70.743, 
     -8.1668
    ], 
-   "nombre": "Lomas Costeras SERFOR", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Lomas Costeras SERFOR", 
    "columnas": [
     "altmax", 
     "altmin", 
@@ -253,10 +271,10 @@
     "nompro", 
     "supaha"
    ], 
-   "tabla": "lomas_costeras_serfor"
+   "id": "OBJECTID"
   }, 
   {
-   "id": "OBJECTID", 
+   "tabla": "pasivos_mineros", 
    "fc": "Pasivos_Ambientales_Mineros\\Pasivos_Mineros", 
    "bbox": [
     -81.0188, 
@@ -264,9 +282,9 @@
     -69.1202, 
     -4.0369
    ], 
-   "nombre": "Pasivos Mineros", 
-   "geometria": "Point", 
    "proyecto": "base_geoportal", 
+   "geometria": "Point", 
+   "nombre": "Pasivos Mineros", 
    "columnas": [
     "distrito", 
     "este_wgs84", 
@@ -276,10 +294,10 @@
     "subtipo", 
     "tipo"
    ], 
-   "tabla": "pasivos_mineros"
+   "id": "OBJECTID"
   }, 
   {
-   "id": "GlobalID", 
+   "tabla": "poblaciones_dispersas_geoperu", 
    "fc": "Social\\Poblaciones_Dispersas_GeoPeru", 
    "bbox": [
     -81.282, 
@@ -287,9 +305,9 @@
     -68.6593, 
     -0.2016
    ], 
-   "nombre": "Poblaciones Dispersas GeoPeru", 
-   "geometria": "Point", 
    "proyecto": "base_geoportal", 
+   "geometria": "Point", 
+   "nombre": "Poblaciones Dispersas GeoPeru", 
    "columnas": [
     "cp_etiq", 
     "fuente", 
@@ -299,10 +317,10 @@
     "pob_total", 
     "tipo"
    ], 
-   "tabla": "poblaciones_dispersas_geoperu"
+   "id": "GlobalID"
   }, 
   {
-   "id": "OBJECTID", 
+   "tabla": "sitios_ramsar", 
    "fc": "Ecosistemas_Fragiles\\Sitios_RAMSAR", 
    "bbox": [
     -80.9125, 
@@ -310,18 +328,18 @@
     -69.0946, 
     -3.1162
    ], 
-   "nombre": "Sitios RAMSAR", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Sitios RAMSAR", 
    "columnas": [
     "ds", 
     "nombre", 
     "ubicacion"
    ], 
-   "tabla": "sitios_ramsar"
+   "id": "OBJECTID"
   }, 
   {
-   "id": "COD_UH", 
+   "tabla": "unidades_hidrograficas", 
    "fc": "Hidrografia\\Unidades_Hidrograficas", 
    "bbox": [
     -81.3282, 
@@ -329,16 +347,34 @@
     -68.6519, 
     -0.0387
    ], 
-   "nombre": "Unidades Hidrograficas", 
-   "geometria": "Polygon", 
    "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Unidades Hidrograficas", 
    "columnas": [
     "area_ha", 
     "cod_gdb", 
     "cod_uh", 
     "nom_uh"
    ], 
-   "tabla": "unidades_hidrograficas"
+   "id": "COD_UH"
+  }, 
+  {
+   "fc": "Ecosistemas_Fragiles\\Zonas_Amortiguamiento_SERNANP_2026", 
+   "bbox": [
+    -81.1631, 
+    -17.1739, 
+    -68.6528, 
+    -0.0737
+   ], 
+   "proyecto": "base_geoportal", 
+   "geometria": "Polygon", 
+   "nombre": "Zonas Amortiguamiento SERNANP 2026", 
+   "columnas": [
+    "anp_nomb", 
+    "c_nomb"
+   ], 
+   "tabla": "zonas_amortiguamiento_sernanp_2026", 
+   "id": "GlobalID"
   }
  ]
 }
