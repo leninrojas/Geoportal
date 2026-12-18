@@ -1,6 +1,6 @@
 /* GeoPortal · service worker: permite abrir la app y ver los mapas descargados sin internet.
    No toca Supabase, clima ni servicios satelitales (siempre van directo a la red). */
-const VER = 'v20';
+const VER = 'v24';
 const APP = 'geoportal-app-' + VER;       // código de la aplicación y librerías
 const TILES = 'geoportal-tiles-v1';       // mapas base y DEM (también los llena la propia página)
 const LIBS = [
@@ -16,7 +16,7 @@ const LIBS = [
   'https://cdn.jsdelivr.net/npm/shpjs@4.0.4/dist/shp.min.js',
   'https://unpkg.com/geotiff@2.1.3/dist-browser/geotiff.js'
 ];
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-v3-192.png', 'icon-v3-512.png', 'icon-v3-maskable-512.png', 'apple-touch-icon-v3.png'];
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-v4-192.png', 'icon-v4-512.png', 'icon-v4-maskable-512.png', 'apple-touch-icon-v4.png'];
 const HOST_LIBS = /^(unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)$/;
 const HOST_TILES = /^(server\.arcgisonline\.com|services\.arcgisonline\.com|s3\.amazonaws\.com)$/;
 // PNG transparente 1x1 para teselas que no están guardadas (evita el ícono de imagen rota)
